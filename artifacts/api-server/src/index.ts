@@ -1,5 +1,6 @@
 import app from "./app";
 import { logger } from "./lib/logger";
+import { ensureCodeMasterSchema } from "./lib/codemaster-schema";
 import { seedCodeMasterProblems } from "./lib/codemaster-seed";
 
 const rawPort = process.env["PORT"] || "10000";
@@ -17,8 +18,9 @@ async function start(): Promise<void> {
 
     // Seed after the server is available.
     try {
+      await ensureCodeMasterSchema();
       await seedCodeMasterProblems();
-      logger.info("CodeMaster problems seeded successfully");
+      logger.info("CodeMaster database initialized and problems seeded");
     } catch (error: unknown) {
       logger.error(
         { err: error },

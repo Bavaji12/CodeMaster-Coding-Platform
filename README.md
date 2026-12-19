@@ -299,6 +299,11 @@ https://codemaster-api-rssx.onrender.com/
 
 Environment variables are configured separately for the deployed environments.
 
+On startup, the API creates any missing CodeMaster tables from
+`lib/db/render-schema.sql` and seeds the curated problems. The API build bundles
+that schema file so fresh or reset PostgreSQL databases become usable without
+manually running a SQL script.
+
 ---
 
 ## 🧪 Testing
