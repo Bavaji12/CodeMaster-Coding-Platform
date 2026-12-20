@@ -43,8 +43,10 @@ app.use(express.json({ limit: "64kb" }));
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
+const healthPaths = new Set(["/livez", "/readyz", "/healthz"]);
+
 app.use("/api", (request, response, next) => {
-  if (request.path === "/healthz" || isApplicationReady()) {
+  if (healthPaths.has(request.path) || isApplicationReady()) {
     next();
     return;
   }

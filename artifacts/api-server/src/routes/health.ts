@@ -1,4 +1,4 @@
-import { Router, type IRouter } from "express";
+import { Router, type IRouter, type Request, type Response } from "express";
 import {
   describeDatabaseError,
   getDatabaseErrorCode,
@@ -10,7 +10,14 @@ import { isApplicationReady } from "../lib/readiness";
 
 const router: IRouter = Router();
 
-router.get("/healthz", async (_req, res) => {
+router.get("/livez", (_req, res) => {
+  res.status(204).end();
+});
+
+async function checkDatabaseReadiness(
+  _req: Request,
+  res: Response,
+): Promise<void> {
   if (!isApplicationReady()) {
     res.status(503).json(
       HealthCheckResponse.parse({
@@ -39,6 +46,9 @@ router.get("/healthz", async (_req, res) => {
 
   const data = HealthCheckResponse.parse({ status: "ok" });
   res.json(data);
-});
+}
+
+router.get("/readyz", checkDatabaseReadiness);
+router.get("/healthz", checkDatabaseReadiness);
 
 export default router;

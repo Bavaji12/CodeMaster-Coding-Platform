@@ -207,7 +207,9 @@ For Render, set `DATABASE_URL` in the web service's Environment settings to the
 URL of an active PostgreSQL database. When using Render's internal URL, the
 database and web service must be in the same region. Startup verifies the
 connection, creates missing tables, and seeds problems before the API becomes
-ready. `/api/healthz` returns HTTP 503 while the database is unavailable.
+ready. `/api/livez` checks only that the API process is running;
+`/api/readyz` checks database readiness and returns HTTP 503 while the database
+is unavailable. `/api/healthz` remains an alias for `/api/readyz`.
 
 ---
 

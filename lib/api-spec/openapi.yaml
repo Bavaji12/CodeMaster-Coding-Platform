@@ -17,12 +17,40 @@ tags:
   - name: leaderboard
   - name: admin
 paths:
+  /livez:
+    get:
+      operationId: livenessCheck
+      tags: [health]
+      summary: Liveness check
+      description: Returns success when the API process is running, without checking the database
+      responses:
+        "204":
+          description: The API process is running
+  /readyz:
+    get:
+      operationId: readinessCheck
+      tags: [health]
+      summary: Database readiness check
+      description: Returns success only when the database is available and initialization has completed
+      responses:
+        "200":
+          description: The service and database are ready
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+        "503":
+          description: The service or its database is unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
-      summary: Health check
-      description: Returns server health status
+      summary: Database readiness check (legacy alias)
+      description: Returns success only when the database is available and initialization has completed
       responses:
         "200":
           description: Healthy

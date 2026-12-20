@@ -9,8 +9,25 @@ import * as zod from 'zod';
 
 
 /**
- * Returns server health status
- * @summary Health check
+ * Returns success when the API process is running, without checking the database
+ * @summary Liveness check
+ */
+export const LivenessCheckResponse = zod.void()
+
+
+/**
+ * Returns success only when the database is available and initialization has completed
+ * @summary Database readiness check
+ */
+export const ReadinessCheckResponse = zod.object({
+  "status": zod.enum(['ok', 'unavailable']),
+  "error": zod.string().optional()
+})
+
+
+/**
+ * Returns success only when the database is available and initialization has completed
+ * @summary Database readiness check (legacy alias)
  */
 export const HealthCheckResponse = zod.object({
   "status": zod.enum(['ok', 'unavailable']),
