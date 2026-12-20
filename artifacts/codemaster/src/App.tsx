@@ -10,7 +10,8 @@ import {
 import {
   getGetAdminStatsQueryKey, getGetCurrentUserQueryKey, getGetDashboardQueryKey,
   getGetLeaderboardQueryKey, getGetMyProfileQueryKey, getGetPublicProfileQueryKey,
-  getGetProblemQueryKey, getGetSubmissionQueryKey, getListAdminProblemsQueryKey, getListProblemsQueryKey, getListSubmissionsQueryKey,
+  getGetProblemQueryKey, getGetSubmissionQueryKey, getHealthCheckQueryKey,
+  getListAdminProblemsQueryKey, getListProblemsQueryKey, getListSubmissionsQueryKey,
   useCreateProblem, useDeleteProblem, useGetAdminStats, useGetCurrentUser,
   useGetDashboard, useGetLeaderboard, useGetMyProfile, useGetProblem,
   useGetPublicProfile, useGetSubmission, useHealthCheck, useListAdminProblems,
@@ -92,7 +93,11 @@ function Avatar({ user, size = 'md' }: { user: Pick<User, 'name' | 'avatar'> | P
 function AppShell({ children }: { children: ReactNode }) {
   const [location] = useLocation();
   const userQuery = useGetCurrentUser({ query: { queryKey: getGetCurrentUserQueryKey(), retry: false } });
-  const health = useHealthCheck();
+  const health = useHealthCheck({
+    query: { queryKey: getHealthCheckQueryKey(), retry: false },
+  });
+  const healthReady =
+    !health.isLoading && !health.isError && health.data?.status === 'ok';
   const logout = useLogout();
   const qc = useQueryClient();
   const user = userQuery.data;
@@ -110,8 +115,8 @@ function AppShell({ children }: { children: ReactNode }) {
           <><Link href="/login" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-muted-foreground hover:bg-secondary hover:text-foreground" data-testid="link-login"><UserRound size={17} />Sign in</Link><Link href="/register" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-muted-foreground hover:bg-secondary hover:text-foreground" data-testid="link-register"><Plus size={17} />Create account</Link></>}
       </nav>
       <div className="mt-auto rounded-2xl border border-primary/15 bg-primary/[.045] p-4">
-        <div className="mb-3 flex items-center justify-between"><span className="mono text-[10px] uppercase tracking-[.15em] text-muted-foreground">System pulse</span><span className={cx('h-2 w-2 rounded-full', health.isError ? 'bg-rose-400' : 'bg-primary')} /></div>
-        <p className="text-sm font-bold">{health.isError ? 'Reconnecting' : 'All systems ready'}</p><p className="mt-1 text-xs text-muted-foreground">{health.isLoading ? 'Checking services…' : 'Code runner operational'}</p>
+        <div className="mb-3 flex items-center justify-between"><span className="mono text-[10px] uppercase tracking-[.15em] text-muted-foreground">System pulse</span><span className={cx('h-2 w-2 rounded-full', health.isLoading ? 'bg-amber-300' : healthReady ? 'bg-primary' : 'bg-rose-400')} /></div>
+        <p className="text-sm font-bold">{health.isLoading ? 'Checking services…' : healthReady ? 'All systems ready' : 'Service unavailable'}</p><p className="mt-1 text-xs text-muted-foreground">{health.isLoading ? 'Checking API and database…' : healthReady ? 'API and database operational' : 'API or database unavailable'}</p>
       </div>
       {user && <div className="mt-4 flex items-center gap-3 border-t border-border pt-4"><Avatar user={user} size="sm" /><Link href="/profile" className="min-w-0 flex-1" data-testid="link-account-profile"><p className="truncate text-xs font-bold">{user.name}</p><p className="truncate text-[10px] text-muted-foreground">@{user.username}</p></Link><button onClick={doLogout} aria-label="Sign out" className="rounded-lg p-2 text-muted-foreground hover:bg-secondary hover:text-foreground" data-testid="button-logout"><LogOut size={15} /></button></div>}
     </aside>
@@ -161,7 +166,9 @@ function ProblemsPage() {
   const [topic, setTopic] = useState('');
   const [page, setPage] = useState(1);
   const params = { ...(q ? { q } : {}), ...(difficulty ? { difficulty: difficulty as 'Easy' | 'Medium' | 'Hard' } : {}), ...(topic ? { topic } : {}), page, limit: 12 };
-  const query = useListProblems(params);
+  const query = useListProblems(params, {
+    query: { queryKey: getListProblemsQueryKey(params), retry: false },
+  });
   return <div className="page-enter"><SectionTitle eyebrow="Practice library" title="Problems" detail="Find the right challenge. Filter by level, topic, or a title in mind." />
     <Panel className="mb-5 p-4 sm:p-5"><div className="grid gap-3 md:grid-cols-[1fr_180px_180px]"><label className="relative block"><Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" /><input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="Search problems…" className="h-11 w-full rounded-xl border border-input bg-background/70 pl-10 pr-4 text-sm outline-none transition focus:border-primary/60" data-testid="input-problem-search" /></label><select value={difficulty} onChange={(e) => { setDifficulty(e.target.value); setPage(1); }} className="h-11 rounded-xl border border-input bg-background px-3 text-sm outline-none focus:border-primary/60" data-testid="select-difficulty"><option value="">All difficulties</option><option>Easy</option><option>Medium</option><option>Hard</option></select><label className="relative"><ListFilter size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" /><input value={topic} onChange={(e) => { setTopic(e.target.value); setPage(1); }} placeholder="Topic (e.g. Arrays)" className="h-11 w-full rounded-xl border border-input bg-background pl-10 pr-3 text-sm outline-none focus:border-primary/60" data-testid="input-topic-filter" /></label></div><div className="mt-4 flex items-center justify-between border-t border-border pt-3 text-xs text-muted-foreground"><span className="mono">{query.data?.total ?? '—'} challenges in set</span><span className="flex items-center gap-1"><CheckCircle2 size={13} className="text-primary" /> Solved markers are yours</span></div></Panel>
     <DataState loading={query.isLoading} error={query.isError} retry={() => query.refetch()} empty={!query.isLoading && !query.isError && !query.data?.items?.length} emptyTitle="No problems match that search"><div className="space-y-2">{query.data?.items?.map((problem) => <ProblemRow key={problem.id} problem={problem} />)}</div></DataState>
