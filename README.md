@@ -169,9 +169,12 @@ Example:
 
 ```env
 PORT=5000
-DATABASE_URL=your_postgresql_connection_string
 JWT_SECRET=your_secret_key
 ```
+
+Set `DATABASE_URL` privately in the environment to a valid PostgreSQL URL.
+Supported schemes are `postgres://` and `postgresql://`; never commit the
+connection URL or credentials.
 
 Start the backend:
 
@@ -199,6 +202,12 @@ The database manages information such as:
 * User/problem-related records
 
 **Drizzle ORM** is used to interact with the PostgreSQL database.
+
+For Render, set `DATABASE_URL` in the web service's Environment settings to the
+URL of an active PostgreSQL database. When using Render's internal URL, the
+database and web service must be in the same region. Startup verifies the
+connection, creates missing tables, and seeds problems before the API becomes
+ready. `/api/healthz` returns HTTP 503 while the database is unavailable.
 
 ---
 
@@ -303,6 +312,10 @@ On startup, the API creates any missing CodeMaster tables from
 `lib/db/render-schema.sql` and seeds the curated problems. The API build bundles
 that schema file so fresh or reset PostgreSQL databases become usable without
 manually running a SQL script.
+
+This repository does not include a `render.yaml`; configure the database URL in
+Render's Environment settings. The application never creates a hosted database
+or embeds its connection credentials.
 
 ---
 

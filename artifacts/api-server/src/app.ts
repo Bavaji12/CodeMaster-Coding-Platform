@@ -4,6 +4,12 @@ import cookieParser from "cookie-parser";
 import pinoHttp from "pino-http";
 import router from "./routes";
 import { logger } from "./lib/logger";
+import { isApplicationReady } from "./lib/readiness";
+import {
+  describeDatabaseError,
+  getDatabaseErrorCode,
+  isDatabaseConnectionFailure,
+} from "@workspace/db";
 
 const app: Express = express();
 
@@ -37,6 +43,16 @@ app.use(express.json({ limit: "64kb" }));
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
+app.use("/api", (request, response, next) => {
+  if (request.path === "/healthz" || isApplicationReady()) {
+    next();
+    return;
+  }
+
+  response.status(503).json({
+    error: "The service is starting and its database is not ready yet.",
+  });
+});
 app.use("/api", router);
 app.use("/api", (_request, response) => {
   response.status(404).json({ error: "API route not found." });
@@ -52,6 +68,18 @@ app.use(
       next(error);
       return;
     }
+
+    if (isDatabaseConnectionFailure(error)) {
+      logger.error(
+        { code: getDatabaseErrorCode(error) },
+        "PostgreSQL request failed",
+      );
+      response.status(503).json({
+        error: describeDatabaseError(error),
+      });
+      return;
+    }
+
     logger.error({ err: error }, "Unhandled API request error");
     response.status(500).json({ error: "The request could not be completed." });
   },

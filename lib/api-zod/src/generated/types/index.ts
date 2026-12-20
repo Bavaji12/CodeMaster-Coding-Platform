@@ -21,6 +21,7 @@ export * from './dashboard';
 export * from './example';
 export * from './getLeaderboardParams';
 export * from './healthStatus';
+export * from './healthStatusStatus';
 export * from './leaderboardEntry';
 export * from './leaderboardPage';
 export * from './listAdminProblemsParams';

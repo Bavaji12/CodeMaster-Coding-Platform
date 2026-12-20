@@ -2,6 +2,13 @@ import app from "./app";
 import { logger } from "./lib/logger";
 import { ensureCodeMasterSchema } from "./lib/codemaster-schema";
 import { seedCodeMasterProblems } from "./lib/codemaster-seed";
+import { setApplicationReady } from "./lib/readiness";
+import {
+  describeDatabaseError,
+  getDatabaseErrorCode,
+  pool,
+  verifyDatabaseConnection,
+} from "@workspace/db";
 
 const rawPort = process.env["PORT"] || "10000";
 
@@ -11,29 +18,51 @@ if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
 
-async function start(): Promise<void> {
-  // Start listening FIRST so Render detects the service.
-  app.listen(port, "0.0.0.0", async () => {
+function start(): void {
+  const server = app.listen(port, "0.0.0.0", () => {
     logger.info({ port }, "Server listening");
 
-    // Seed after the server is available.
-    try {
-      await ensureCodeMasterSchema();
-      await seedCodeMasterProblems();
-      logger.info("CodeMaster database initialized and problems seeded");
-    } catch (error: unknown) {
-      logger.error(
-        { err: error },
-        "Unable to seed CodeMaster problems",
-      );
+    void initializeDatabase(server);
+  });
 
-      // Keep the server alive so Render can reach the service.
-      // The database issue can be fixed without causing a port timeout.
-    }
+  server.on("error", (error: Error) => {
+    logger.fatal({ err: error }, "Unable to start the API server");
+    process.exitCode = 1;
   });
 }
 
-start().catch((error: unknown) => {
-  logger.error({ err: error }, "Unable to initialize CodeMaster");
-  process.exit(1);
-});
+async function initializeDatabase(
+  server: ReturnType<typeof app.listen>,
+): Promise<void> {
+  try {
+    await verifyDatabaseConnection();
+    await ensureCodeMasterSchema();
+    await seedCodeMasterProblems();
+    setApplicationReady(true);
+    logger.info("PostgreSQL is ready; CodeMaster problems are seeded");
+  } catch (error: unknown) {
+    setApplicationReady(false);
+    logger.fatal(
+      {
+        code: getDatabaseErrorCode(error),
+        reason: describeDatabaseError(error),
+      },
+      "Database initialization failed; refusing to serve API requests",
+    );
+    server.close();
+    void pool.end().then(
+      () => {
+        process.exitCode = 1;
+      },
+      (closeError: unknown) => {
+        logger.error(
+          { code: getDatabaseErrorCode(closeError) },
+          "Unable to close the PostgreSQL pool after startup failure",
+        );
+        process.exitCode = 1;
+      },
+    );
+  }
+}
+
+start();
